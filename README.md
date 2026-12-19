@@ -81,6 +81,10 @@ Open **Requests** and expand an entry to see its key and refresh it. A saved key
 
 The server reserves an order before verification, then records settlement intent before contacting the facilitator. An interrupted or ambiguous settlement stays blocked against duplicate attempts. Check the transaction or Passport activity before making a new payment. The database is local to this deployment. Deleting it removes order history and replay protection for those keys.
 
+### Checking a transfer
+
+For official modes, choose **Check on-chain transfer** on the result, or refresh a saved order in **Requests**. The server reads the transaction receipt from the configured payment network and checks for a successful transaction with one matching ERC-20 transfer from the payer to the merchant for the expected amount. Missing receipts, RPC errors, reverted transactions and mismatches are shown separately. This check reads the mined block and does not wait for additional confirmations. A match is evidence of a transfer. It does not automatically release a report from an ambiguous settlement. Local simulations have no on-chain transfer.
+
 ## ServiceRegistry
 
 `configure(bytes32 id, string name, string path, bool enabled)` belongs to the immutable deployer. Every successful configuration increments that service ID's version and emits `ServiceConfigured`. Version zero means unregistered. Registering another ID preserves existing records. Disabling retains the service metadata for inspection.

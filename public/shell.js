@@ -62,3 +62,36 @@ export function saveRecord(record) {
     return false;
   }
 }
+
+export function transferCheck(container, key) {
+  container.replaceChildren();
+  const button = document.createElement('button');
+  button.className = 'secondary';
+  button.textContent = 'Check on-chain transfer';
+  const status = document.createElement('span');
+  status.setAttribute('role', 'status');
+  container.append(button, status);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    status.textContent = 'Reading payment network…';
+    try {
+      const result = await readJson(await fetch('/api/orders/' + key + '/transfer', {
+        signal: AbortSignal.timeout(12_000)
+      }));
+      const messages = {
+        pending: 'Waiting for a mined transaction.',
+        reverted: 'Transaction reverted.',
+        mismatch: 'Transfer details differ from this order.',
+        'missing-payer': 'Payer unavailable for comparison.',
+        'wrong-network': 'RPC returned a different network.',
+        unavailable: 'No chain transaction available.',
+        matched: 'Token, amount, payer and recipient matched at block ' + result.block + '.'
+      };
+      status.textContent = messages[result.status] || 'Unable to verify transfer.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}

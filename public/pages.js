@@ -1,4 +1,4 @@
-import { getService, mountShell, paymentNetworks, readHistory, readJson, saveRecord } from './shell.js';
+import { getService, mountShell, paymentNetworks, readHistory, readJson, saveRecord, transferCheck } from './shell.js';
 
 mountShell();
 const root = document.getElementById('page');
@@ -172,6 +172,12 @@ async function lookup(key, output, button, label) {
       failed: 'Request failed before a successful settlement'
     };
     output.textContent = states[order.status] + ' · ' + new Date(order.updated).toLocaleString();
+    if (/^0x[a-f0-9]{64}$/i.test(order.tx)) {
+      const controls = document.createElement('div');
+      controls.className = 'toolbar';
+      output.append(controls);
+      transferCheck(controls, key);
+    }
     if (order.result) {
       const { report, sha256, mode, receipt } = order.result;
       const bytes = new TextEncoder().encode(JSON.stringify(report));

@@ -6,6 +6,7 @@ import { ExactEvmScheme } from '@x402/evm/exact/server';
 import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { localFacilitator } from './payments.js';
 import { REPORT_PATH } from './registry.js';
+import { checkTransfer, paymentReader } from './chain-receipt.js';
 import { orderStore, trackedPayments, validKey } from './orders.js';
 import { walletQuotes } from './wallet-quotes.js';
 import { walletBrowserAsset } from './wallet-asset.js';
@@ -28,7 +29,7 @@ function createReport(service) {
   };
 }
 
-export function createApp({ registry, payment, publicOrigin, facilitator, report = createReport, now, orders }) {
+export function createApp({ registry, payment, publicOrigin, facilitator, report = createReport, now, orders, reader = paymentReader(payment.info.mode) }) {
   const app = express();
   app.disable('x-powered-by');
   app.enable('case sensitive routing');
@@ -91,6 +92,16 @@ export function createApp({ registry, payment, publicOrigin, facilitator, report
     const order = store.get(req.params.key);
     if (!order?.result) return res.status(404).json({ error: 'No settled result for this request' });
     res.json(order.result);
+  });
+
+  app.get('/api/orders/:key/transfer', async (req, res) => {
+    const order = store.get(req.params.key);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    try {
+      res.json(await checkTransfer(reader, order, info));
+    } catch {
+      res.status(502).json({ error: 'Chain lookup unavailable. Check again later.' });
+    }
   });
 
   app.get('/api/orders/:key', (req, res) => {

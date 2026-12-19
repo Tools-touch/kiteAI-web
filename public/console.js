@@ -1,5 +1,5 @@
 import { walletPanel } from './wallet-panel.js';
-import { getService, mountShell, paymentNetworks, readHistory, readJson as json, saveRecord } from './shell.js';
+import { getService, mountShell, paymentNetworks, readHistory, readJson as json, saveRecord, transferCheck } from './shell.js';
 
 mountShell();
 
@@ -293,6 +293,8 @@ async function displayResult(payload, receipt) {
   text('step-payment', local ? 'Demo receipt accepted' : 'Facilitator receipt received');
   text('step-result', 'HTTP 200 · report digest matched');
   text('receipt', receipt.transaction);
+  byId('chain-check').hidden = local;
+  if (!local) transferCheck(byId('chain-check'), runId);
   if (!local) {
     const link = document.createElement('a');
     link.href = service.payment.explorer + receipt.transaction;

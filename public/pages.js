@@ -1,4 +1,4 @@
-import { getService, mountShell, paymentNetworks, readHistory, readJson } from './shell.js';
+import { getService, mountShell, paymentNetworks, readHistory, readJson, saveRecord } from './shell.js';
 
 mountShell();
 const root = document.getElementById('page');
@@ -154,14 +154,63 @@ function registry(service) {
   });
 }
 
+async function lookup(key, output, button, label) {
+  button.disabled = true;
+  output.textContent = 'Checking order…';
+  try {
+    const response = await fetch('/api/orders/' + key, { signal: AbortSignal.timeout(10_000) });
+    if (response.status === 404) {
+      output.textContent = 'No saved payment in this environment. Quotes alone do not create an order.';
+      return;
+    }
+    const order = await readJson(response);
+    const states = {
+      processing: 'Payment verification started',
+      settling: 'Settlement requested',
+      uncertain: 'Settlement unconfirmed. Check the payment before submitting again.',
+      settled: 'Settled',
+      failed: 'Request failed before a successful settlement'
+    };
+    output.textContent = states[order.status] + ' · ' + new Date(order.updated).toLocaleString();
+    if (order.result) {
+      const { report, sha256, mode, receipt } = order.result;
+      const bytes = new TextEncoder().encode(JSON.stringify(report));
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+      if (digest !== sha256 || !receipt.success) throw new Error('Report or receipt verification failed.');
+      const data = { report, sha256, receipt };
+      saveRecord({ id: key, date: new Date(order.updated).toISOString(), mode, status: 'HTTP 200', data });
+      if (label) label.textContent = 'HTTP 200 · ' + paymentNetworks[mode];
+      const detail = document.createElement('pre');
+      detail.textContent = JSON.stringify(data, null, 2);
+      if (label) output.nextElementSibling.replaceWith(detail);
+      else output.append(detail);
+    }
+  } catch (error) {
+    output.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function requests() {
   content.innerHTML = `
     <section class="panel">
       <h2>Recent requests</h2>
-      <p class="conditions">Up to 20 entries are stored in this browser. Local simulation receipts are labeled.</p>
+      <p class="conditions">This browser remembers the latest 20 requests. Use the order key to recover a saved receipt after a restart.</p>
+      <form id="lookup" class="toolbar">
+        <input aria-label="Order key" placeholder="Paste an order key" required pattern="[a-f0-9]{64}" autocomplete="off">
+        <button class="secondary">Look up order</button>
+      </form>
+      <div id="lookup-result" role="status"></div>
       <div class="records" id="records"></div>
       <a class="text-link" href="/services/status-report">Open service</a>
     </section>`;
+  const form = document.getElementById('lookup');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    lookup(form.querySelector('input').value, document.getElementById('lookup-result'), form.querySelector('button'));
+  });
   const list = document.getElementById('records');
   const records = readHistory();
   if (records.length === 0) {
@@ -182,7 +231,16 @@ function requests() {
     const details = document.createElement('pre');
     details.textContent = JSON.stringify(record.data, null, 2);
     summary.append(status);
-    element.append(summary, details);
+    const button = document.createElement('button');
+    button.className = 'secondary';
+    button.textContent = 'Refresh order';
+    const result = document.createElement('div');
+    result.setAttribute('role', 'status');
+    const key = document.createElement('p');
+    key.className = 'conditions order-key';
+    key.textContent = 'Private order key · ' + record.id;
+    button.addEventListener('click', () => lookup(record.id, result, button, status));
+    element.append(summary, key, button, result, details);
     list.append(element);
   }
 }

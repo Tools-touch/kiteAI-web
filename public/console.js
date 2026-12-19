@@ -264,7 +264,7 @@ async function simulate() {
     method: 'POST', signal: AbortSignal.timeout(10_000)
   }));
   const response = await fetch('/api/report', {
-    headers: { 'Payment-Signature': paymentSignature },
+    headers: { 'Payment-Signature': paymentSignature, 'X-Console-Run': runId },
     signal: AbortSignal.timeout(20_000)
   });
   if (response.status === 402) throw new Error('The demo authorization or settlement was rejected.');
@@ -321,7 +321,7 @@ async function run() {
       if (initial && service.payment.mode !== 'local') {
         const pending = readHistory().find(entry => entry.mode === service.payment.mode &&
           (entry.status === 'Payment submitted' || (entry.status === 'HTTP 402' && entry.data?.scheme)) &&
-          /^[a-f0-9]{64}$/.test(entry.id) && Date.now() - new Date(entry.date).getTime() < 900_000);
+          /^[a-f0-9]{64}$/.test(entry.id) && (entry.status === 'Payment submitted' || Date.now() - new Date(entry.date).getTime() < 900_000));
         if (pending) {
           runId = pending.id;
           if (pending.status === 'Payment submitted') {
@@ -372,14 +372,18 @@ checkResult.addEventListener('click', async () => {
   busy = true;
   updateAction();
   try {
-    const response = await fetch('/api/runs/' + runId, { signal: AbortSignal.timeout(10_000) });
+    const response = await fetch('/api/orders/' + runId, { signal: AbortSignal.timeout(10_000) });
     if (response.status === 404) {
       showNotice('A settled result is not available yet for this run.');
       return;
     }
-    const payload = await json(response);
+    const order = await json(response);
+    if (!order.result) {
+      showNotice('Order status: ' + order.status + '. See Requests for details.');
+      return;
+    }
     showNotice('');
-    await displayResult(payload, payload.receipt);
+    await displayResult(order.result, order.result.receipt);
   } catch (error) {
     showNotice(error.message, true);
   } finally {

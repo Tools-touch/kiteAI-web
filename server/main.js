@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { orderStore } from './orders.js';
 import { isAddress } from 'viem';
 import { createApp } from './app.js';
 import { connectRegistry, localRegistry } from './registry.js';
@@ -22,11 +24,13 @@ const external = env.REGISTRY_RPC_URL || env.REGISTRY_ADDRESS;
 if (external && (!env.REGISTRY_RPC_URL || !env.REGISTRY_ADDRESS || !isAddress(env.REGISTRY_ADDRESS))) {
   throw new Error('Supply both REGISTRY_RPC_URL and a valid REGISTRY_ADDRESS');
 }
+mkdirSync('data', { recursive: true, mode: 0o700 });
+const orders = orderStore('data/orders.sqlite', payment.info);
 const registry = external
   ? await connectRegistry(env.REGISTRY_RPC_URL, env.REGISTRY_ADDRESS)
   : await localRegistry(Number(env.ANVIL_PORT || 8547));
 
-const server = createApp({ registry, payment, publicOrigin }).listen(port, host, () => {
+const server = createApp({ registry, payment, publicOrigin, orders }).listen(port, host, () => {
   console.log('Kite Service Console at http://' + host + ':' + port + ' (' + mode + ')');
 });
 server.on('error', (error) => {

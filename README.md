@@ -4,7 +4,7 @@ A runnable x402 service and six-page developer console. The paid endpoint return
 
 ## Local preview
 
-Requirements are Node.js 22+, npm, and [Foundry's Anvil](https://getfoundry.sh/anvil/overview/) on your PATH.
+Requirements are Node.js 22.13+, npm, and [Foundry's Anvil](https://getfoundry.sh/anvil/overview/) on your PATH.
 
 ```sh
 npm ci
@@ -22,7 +22,7 @@ Open [http://127.0.0.1:4173](http://127.0.0.1:4173). Startup compiles and deploy
 | Requests & receipts | `/requests` | Inspect recent quotes, failures and completed reports stored by this browser |
 | Service registry | `/registry` | Read the service ID, contract address, chain, block and configuration |
 
-Choose **Request payment terms** and **Simulate payment**. The page shows HTTP 402 terms, a simulated receipt, the HTTP 200 JSON report and its locally recomputed SHA-256. The registry and report identify an actual contract read on the local chain. The payment uses a short-lived HMAC authorization and a synthetic `demo-…` receipt. Run history is browser-local and limited to 20 entries.
+Choose **Request payment terms** and **Simulate payment**. The page shows HTTP 402 terms, a simulated receipt, the HTTP 200 JSON report and its locally recomputed SHA-256. The registry and report identify an actual contract read on the local chain. The payment uses a short-lived HMAC authorization and a synthetic `demo-…` receipt. The browser keeps 20 recent entries. Submitted console orders are also stored in SQLite.
 
 To reproduce from a terminal with `curl` and `jq`:
 
@@ -59,7 +59,7 @@ The **External x402 client** option also remains available in this profile. The 
 
 ### Kite Testnet wallet quote protocol
 
-A wallet client requests `GET /api/report` with `X-Console-Wallet` (payer address) and `X-Console-Run` (32 random bytes in lowercase hex). The 402 includes the standard `PAYMENT-REQUIRED` header and `X-Console-Quote` with the EIP-3009 nonce and its Unix expiration in seconds, separated by a colon. The signed authorization uses that nonce and the same expiration as `validBefore`. Send the resulting v2 `PAYMENT-SIGNATURE` with both request headers. The service checks the quote's wallet, ID, resource, configuration version and payment terms before facilitator verification. Each quote allows one attempt and expires after 60 seconds. Quotes and receipts are kept in server memory, so quote, submission and receipt lookup use the same running instance. Standard external x402 clients can continue to use the endpoint without the wallet headers.
+A wallet client requests `GET /api/report` with `X-Console-Wallet` (payer address) and `X-Console-Run` (32 random bytes in lowercase hex). The 402 includes the standard `PAYMENT-REQUIRED` header and `X-Console-Quote` with the EIP-3009 nonce and its Unix expiration in seconds, separated by a colon. The signed authorization uses that nonce and the same expiration as `validBefore`. Send the resulting v2 `PAYMENT-SIGNATURE` with both request headers. The service checks the quote's wallet, ID, resource, configuration version and payment terms before facilitator verification. Each quote allows one attempt and expires after 60 seconds. Use the same running instance for quote and submission. After restart, request a fresh quote for an unsigned request. Standard external x402 clients can continue to use the endpoint without the wallet headers.
 
 ### Passport buyer flow
 
@@ -67,11 +67,19 @@ A live check requires a reachable HTTPS origin, a configured merchant address, a
 
 1. Open the service detail and request a quote. Review its network, asset and recipient.
 2. Copy the generated `kpass session execute` command and run it from the official agent environment. It uses the currently selected session. For a CLI that exposes `agent:session` instead, replace `session` in the command with `agent:session`, after confirming that the CLI and backend support the quoted v2 scheme. The repository also provides `npm run passport:request -- https://merchant.example/api/report` for a direct call that returns its result in the CLI. Add `--legacy-cli` for the older namespace.
-3. If you ran the console-generated command with `X-Console-Run`, choose **Check for receipt**. Only successfully settled reports can be retrieved with this randomly generated lookup key. The server keeps them in memory for 15 minutes, up to 1,024 entries. A concurrent or repeated payment carrying the same completed lookup key is rejected before verification. The page checks the report digest and links the transaction hash to the network explorer. On the explorer, confirm the transaction succeeded and inspect the token, amount and recipient of the transfer.
+3. If you ran the console-generated command with `X-Console-Run`, choose **Check for receipt**. Only successfully settled reports can be retrieved with this randomly generated lookup key. The server writes completed orders to SQLite before delivering the report. A concurrent or repeated payment carrying the same completed lookup key is rejected before verification. The page checks the report digest and links the transaction hash to the network explorer. On the explorer, confirm the transaction succeeded and inspect the token, amount and recipient of the transfer.
 
 The Passport page checks facilitator capabilities without spending. Actual session, payer and settlement status are available through Passport and the receipt. The server never needs Passport credentials. The report hash checks the JSON payload's integrity, while the official facilitator receipt is the link to on-chain payment evidence.
 
 As of **2026-11-22**, the [current Passport provider guide](https://docs.gokite.ai/passport/seller) lists Base and shows a v1 example. The [official Kite x402 Express example](https://github.com/gokite-ai/kite-x402-services/tree/893a27509648b660bbba626b0da59619a94f04ab/templates/typescript-express) implements v2 and lists Kite testnet. The live [facilitator capability endpoint](https://facilitator.pieverse.io/v2/supported) advertises v2 exact for Base and Kite testnet. The [Passport payment guide](https://docs.gokite.ai/passport/payments) documents `kpass session execute`, while the [CLI reference](https://docs.gokite.ai/reference/kpass-cli) also documents `agent:session execute`. Confirm your Passport environment supports the quoted v2 mode before authorizing spend. The Kite testnet profile demonstrates the official merchant contract and does not imply current Passport sandbox support. End-to-end Passport payment and public deployment remain unverified.
+
+## Orders and recovery
+
+The normal server creates `data/orders.sqlite` under its working directory. Keep this directory across restarts. The database contains submitted order state and completed reports and receipts. It stores hashes of lookup keys scoped to the merchant and payment mode. Wallet signatures and Passport credentials are excluded. Keep order keys private. Anyone holding a valid key can retrieve that order. Avoid logging lookup URLs.
+
+Open **Requests** and expand an entry to see its key and refresh it. A saved key can also be pasted into **Look up order** on another browser using the same service. The lookup endpoint is `GET /api/orders/:key`. Only settled orders expose a report. `GET /api/runs/:key` remains available for completed results. Commands and API calls without `X-Console-Run` use standard x402 without console history.
+
+The server reserves an order before verification, then records settlement intent before contacting the facilitator. An interrupted or ambiguous settlement stays blocked against duplicate attempts. Check the transaction or Passport activity before making a new payment. The database is local to this deployment. Deleting it removes order history and replay protection for those keys.
 
 ## ServiceRegistry
 

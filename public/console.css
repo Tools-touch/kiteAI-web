@@ -140,3 +140,7 @@ h3{line-height:1.15}
 #wallet-confirm{margin-top:10px}
 #payment-method-label{margin:0 0 10px}
 #wallet-notice #notice{margin-top:12px}
+#lookup input{flex:1;min-width:0;background:var(--ink);border:1px solid var(--line);color:var(--text);padding:10px;font: .9rem var(--mono);border-radius:5px}
+.order-key{overflow-wrap:anywhere;margin-bottom:10px;font-family:var(--mono)}
+.record [role=status],#lookup-result{margin-top:10px;color:var(--muted)}
+.record{min-width:0}

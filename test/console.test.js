@@ -154,7 +154,7 @@ test('official HTTP facilitator contract and failure handling without a paid req
       return { status: 'operational' };
     }
   }));
-  const key = '47'.repeat(32);
+  let key = '47'.repeat(32);
   const check = () => fetch(base + '/api/runs/' + key);
   const signature = encodePaymentSignatureHeader({
     x402Version: 2, accepted: requirements, payload: { fixture: true }
@@ -183,6 +183,11 @@ test('official HTTP facilitator contract and failure handling without a paid req
     assert.equal((await check()).status, 404);
   }
 
+  assert.equal((await submit()).status, 409);
+  const uncertain = await (await fetch(base + '/api/orders/' + key)).json();
+  assert.equal(uncertain.status, 'uncertain');
+  assert.equal(uncertain.result, undefined);
+  key = '48'.repeat(32);
   failure = undefined;
   const success = await submit();
   assert.equal(success.status, 200);

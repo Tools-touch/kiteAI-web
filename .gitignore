@@ -9,3 +9,5 @@ coverage/
 out/
 cache/
 *.log
+data/
+*.sqlite*

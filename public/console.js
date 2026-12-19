@@ -305,6 +305,7 @@ async function displayResult(payload, receipt) {
   byId('receipt-tools').hidden = true;
   setStep(4);
   phase = 'complete';
+  if (walletPayer) void wallet.refresh();
   record('HTTP 200', { report, sha256, receipt, ...(walletPayer && { method: 'Browser wallet' }) });
 }
 

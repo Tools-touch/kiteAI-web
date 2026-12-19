@@ -1,6 +1,6 @@
 import { encodePaymentSignatureHeader } from '@x402/core/http';
 import { ExactEvmScheme } from '@x402/evm/exact/client';
-import { getTypesForEIP712Domain, serializeTypedData } from 'viem';
+import { encodeFunctionData, erc20Abi, formatUnits, getTypesForEIP712Domain, serializeTypedData } from 'viem';
 import { KITE_WALLET, QUOTE_SECONDS, isWalletAddress, isWalletNonce, matchesWalletTerms, sameAddress } from '../shared/kite-wallet.js';
 
 export const kiteChain = KITE_WALLET.chainId;
@@ -16,6 +16,22 @@ export async function readWallet(provider) {
     ? accounts[0] : undefined;
   const chainId = typeof chain === 'string' && /^0x[0-9a-f]+$/i.test(chain) ? Number(chain) : undefined;
   return { address, chainId: Number.isSafeInteger(chainId) ? chainId : undefined };
+}
+
+export async function balances(provider, address) {
+  const data = encodeFunctionData({ abi: erc20Abi, functionName: 'balanceOf', args: [address] });
+  const [token, native] = await Promise.all([
+    provider.request({ method: 'eth_call', params: [{ to: KITE_WALLET.asset, data }, 'latest'] }),
+    provider.request({ method: 'eth_getBalance', params: [address, 'latest'] })
+  ]);
+  if (!/^0x[0-9a-f]{64}$/i.test(token) || !/^0x[0-9a-f]+$/i.test(native)) {
+    throw new Error('Wallet returned an invalid balance.');
+  }
+  return {
+    pieUSD: formatUnits(BigInt(token), KITE_WALLET.decimals),
+    kite: formatUnits(BigInt(native), 18),
+    sufficient: BigInt(token) >= BigInt(KITE_WALLET.amount)
+  };
 }
 
 export async function connectWallet(provider) {
@@ -74,6 +90,9 @@ export async function signWalletQuote(provider, quote, isCurrent, now = clock) {
     if (wallet.chainId !== kiteChain) throw new Error('Switch your wallet to KiteAI Testnet before signing.');
   }
 
+  await checkWallet();
+  const funds = await balances(provider, quote.address);
+  if (!funds.sufficient) throw new Error('Insufficient pieUSD. Refresh balances before requesting another quote.');
   await checkWallet();
   const scheme = new ExactEvmScheme({
     address: quote.address,

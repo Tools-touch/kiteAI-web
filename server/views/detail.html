@@ -44,8 +44,14 @@
           <dl class="wallet-data">
             <div><dt>Wallet address</dt><dd id="wallet-address">Disconnected</dd></div>
             <div><dt>Wallet network</dt><dd id="wallet-network">—</dd></div>
+            <div><dt>pieUSD balance</dt><dd id="wallet-token">—</dd></div>
+            <div><dt>KITE balance</dt><dd id="wallet-native">—</dd></div>
           </dl>
+          <p class="conditions" role="status" id="balance-status"></p>
           <div class="toolbar">
+            <button type="button" class="secondary" id="wallet-refresh" hidden>Refresh balances</button>
+            <button type="button" class="secondary" id="wallet-account" hidden>Switch account</button>
+            <button type="button" class="secondary" id="wallet-disconnect" hidden>Disconnect</button>
             <button type="button" class="secondary" id="wallet-connect">Connect wallet</button>
             <button type="button" class="secondary" id="wallet-switch" hidden>Switch to KiteAI Testnet</button>
           </div>

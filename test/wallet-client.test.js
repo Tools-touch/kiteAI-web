@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, decodePaymentSignatureHeader } from '@x402/core/http';
 import { verifyTypedData } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { connectWallet, readWallet, signWalletQuote, switchWalletChain, walletQuote } from '../client/wallet.js';
+import { balances, connectWallet, readWallet, signWalletQuote, switchWalletChain, walletQuote } from '../client/wallet.js';
 import { createApp } from '../server/app.js';
 import { paymentConfig } from '../server/payments.js';
 import { KITE_WALLET, WALLET_NONCE_PREFIX } from '../shared/kite-wallet.js';
@@ -31,7 +31,7 @@ function mockWallet() {
   let connected = false;
   const methods = [];
   const messages = [];
-  const state = { rejectSign: false, afterSign: () => {} };
+  const state = { funds: BigInt(KITE_WALLET.amount), rejectSign: false, afterSign: () => {} };
   return {
     state, methods, messages,
     changeAccount: value => { selected = value; },
@@ -42,6 +42,12 @@ function mockWallet() {
         connected = true;
         return [selected];
       }
+      if (method === 'eth_call') {
+        assert.equal(params[0].to, KITE_WALLET.asset);
+        assert.equal(params[0].data, '0x70a08231' + selected.slice(2).toLowerCase().padStart(64, '0'));
+        return '0x' + state.funds.toString(16).padStart(64, '0');
+      }
+      if (method === 'eth_getBalance') return '0x0';
       if (method === 'eth_accounts') return connected ? [selected] : [];
       if (method === 'eth_chainId') return chain;
       if (method === 'wallet_switchEthereumChain') {
@@ -177,4 +183,16 @@ test('SDK Browser EIP-712 signature settles exactly one simulated request and pr
   const receipt = decodePaymentResponseHeader(results.find(response => response.ok).headers.get('Payment-Response'));
   assert.equal(receipt.transaction, tx);
   assert.deepEqual((await (await fetch(base + '/api/runs/' + key)).json()).receipt, receipt);
+});
+
+test('exact payment threshold and balance drop before signature', async () => {
+  const wallet = mockWallet();
+  await connectWallet(wallet);
+  await switchWalletChain(wallet);
+  assert.deepEqual(await balances(wallet, account.address), { pieUSD: '0.01', kite: '0', sufficient: true });
+  wallet.state.funds--;
+  assert.equal((await balances(wallet, account.address)).pieUSD, '0.009999999999999999');
+  await assert.rejects(signWalletQuote(wallet, quote(), () => true, () => expiry - 30), /Insufficient/);
+  assert.equal(wallet.messages.length, 0);
+  await assert.rejects(balances({ request: async () => '0x' }, account.address), /invalid balance/);
 });

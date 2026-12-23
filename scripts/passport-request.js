@@ -21,6 +21,9 @@ if ((option && option !== '--legacy-cli') || extra || endpoint.protocol !== 'htt
 const namespace = option === '--legacy-cli' ? 'agent:session' : 'session';
 const args = [namespace, 'execute', '--url', endpoint.href, '--method', 'GET', '--output', 'json', '--no-interactive'];
 const result = spawnSync('kpass', args, { stdio: 'inherit' });
+if (!result || typeof result !== 'object') {
+  throw new Error('kpass execution failed without a result');
+}
 if (result.error) throw result.error;
 if (result.signal) {
   throw new Error(`kpass terminated by signal ${result.signal}`);

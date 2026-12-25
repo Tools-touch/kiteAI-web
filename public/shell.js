@@ -63,6 +63,22 @@ export function saveRecord(record) {
   }
 }
 
+const transferMessages = {
+  pending: 'Waiting for a mined transaction.',
+  reverted: 'Transaction reverted.',
+  mismatch: 'Transfer details differ from this order.',
+  'missing-payer': 'Payer unavailable for comparison.',
+  'wrong-network': 'RPC returned a different network.',
+  unavailable: 'No chain transaction available.'
+};
+
+function transferMessage(result) {
+  if (result.status === 'matched') {
+    return 'Token, amount, payer and recipient matched at block ' + result.block + '.';
+  }
+  return transferMessages[result.status] || 'Unable to verify transfer.';
+}
+
 export function transferCheck(container, key) {
   container.replaceChildren();
   const button = document.createElement('button');
@@ -78,16 +94,7 @@ export function transferCheck(container, key) {
       const result = await readJson(await fetch('/api/orders/' + key + '/transfer', {
         signal: AbortSignal.timeout(12_000)
       }));
-      const messages = {
-        pending: 'Waiting for a mined transaction.',
-        reverted: 'Transaction reverted.',
-        mismatch: 'Transfer details differ from this order.',
-        'missing-payer': 'Payer unavailable for comparison.',
-        'wrong-network': 'RPC returned a different network.',
-        unavailable: 'No chain transaction available.',
-        matched: 'Token, amount, payer and recipient matched at block ' + result.block + '.'
-      };
-      status.textContent = messages[result.status] || 'Unable to verify transfer.';
+      status.textContent = transferMessage(result);
     } catch (error) {
       status.textContent = error.message;
     } finally {

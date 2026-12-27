@@ -3,8 +3,8 @@ import { build } from 'esbuild';
 
 let bundle;
 
-export function walletBrowserAsset() {
-  bundle ??= build({
+function walletBuildOptions() {
+  return {
     entryPoints: [fileURLToPath(new URL('../client/wallet.js', import.meta.url))],
     bundle: true,
     format: 'esm',
@@ -12,6 +12,10 @@ export function walletBrowserAsset() {
     target: 'es2022',
     minify: true,
     write: false
-  }).then(result => result.outputFiles[0].text);
+  };
+}
+
+export function walletBrowserAsset() {
+  bundle ??= build(walletBuildOptions()).then(result => result.outputFiles[0].text);
   return bundle;
 }

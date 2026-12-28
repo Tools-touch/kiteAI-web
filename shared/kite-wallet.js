@@ -16,7 +16,10 @@ export const WALLET_NONCE_PREFIX = '6b69746577616c31';
 export const QUOTE_SECONDS = 60;
 
 export function isWalletAddress(value) {
-  return typeof value === 'string' && /^0x[0-9a-f]{40}$/i.test(value) && !/^0x0{40}$/i.test(value);
+  const isZeroAddress = typeof value === 'string' && /^0x0{40}$/i.test(value);
+  // Edge case: the zero address is syntactically valid but never a payable wallet.
+  if (isZeroAddress) return false;
+  return typeof value === 'string' && /^0x[0-9a-f]{40}$/i.test(value);
 }
 
 export function sameAddress(a, b) {

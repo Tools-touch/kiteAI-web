@@ -14,6 +14,7 @@ export const paymentNetworks = {
 
 export function mountShell() {
   const shell = document.getElementById('shell');
+  if (!shell) return;
   shell.innerHTML = `
     <div class="topbar-inner">
       <a href="/" class="brand"><span class="kite" aria-hidden="true"></span><span>Kite Service Console</span></a>
@@ -27,18 +28,32 @@ export function mountShell() {
 }
 
 export function showMode(mode) {
-  document.getElementById('mode').textContent = mode === 'passport' ? 'Passport · Base mainnet' : paymentNetworks[mode];
+  const badge = document.getElementById('mode');
+  if (!badge) return;
+  badge.textContent = mode === 'passport' ? 'Passport · Base mainnet' : paymentNetworks[mode];
 }
 
 export async function readJson(response) {
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'HTTP ' + response.status);
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    throw new Error((body && body.error) || 'HTTP ' + response.status);
+  }
+  if (body === null || typeof body !== 'object') {
+    throw new Error('Unexpected response format.');
+  }
   return body;
 }
 
 export async function getService() {
   const service = await readJson(await fetch('/api/service', { signal: AbortSignal.timeout(10_000) }));
-  showMode(service.payment.mode);
+  if (service && service.payment) {
+    showMode(service.payment.mode);
+  }
   return service;
 }
 
